@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>卒業記念ルーレット｜3年間ありがとうございました！</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&family=Noto+Sans+JP:wght@500;700;900&display=swap');
+
+    body {
+      font-family: 'Noto Sans JP', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at 50% 20%, #1e1b4b 0%, #0b0f1e 60%, #05070f 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Pachinko / Slot Machine Reel Housing */
+    .reel-bezel {
+      background: linear-gradient(145deg, #27272a, #09090b);
+      box-shadow:
+        0 0 0 2px rgba(251, 191, 36, 0.55),
+        0 0 28px rgba(251, 191, 36, 0.22),
+        inset 0 2px 6px rgba(255, 255, 255, 0.15);
+    }
+
+    .reel-window {
+      position: relative;
+      height: 250px; /* 5 rows x 50px */
+      overflow: hidden;
+      background: linear-gradient(180deg, #090d16 0%, #111827 50%, #090d16 100%);
+      box-shadow: inset 0 12px 24px rgba(0, 0, 0, 0.85), inset 0 -12px 24px rgba(0, 0, 0, 0.85);
+    }
+
+    .reel-fade-top {
+      background: linear-gradient(180deg, rgba(9, 13, 22, 0.96) 0%, rgba(9, 13, 22, 0.5) 55%, rgba(9, 13, 22, 0) 100%);
+    }
+
+    .reel-fade-bottom {
+      background: linear-gradient(0deg, rgba(9, 13, 22, 0.96) 0%, rgba(9, 13, 22, 0.5) 55%, rgba(9, 13, 22, 0) 100%);
+    }
+
+    /* Center Payline */
+    .payline {
+      height: 54px;
+      top: 50%;
+      transform: translateY(-50%);
+      border-top: 2px solid rgba(251, 191, 36, 0.85);
+      border-bottom: 2px solid rgba(251, 191, 36, 0.85);
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.06) 0%, rgba(251, 191, 36, 0.16) 50%, rgba(251, 191, 36, 0.06) 100%);
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.25);
+    }
+
+    .payline.winner-flash {
+      animation: winnerPulse 0.7s ease-in-out 3;
+      border-color: #fde047;
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.18) 0%, rgba(253, 224, 71, 0.34) 50%, rgba(251, 191, 36, 0.18) 100%);
+    }
+
+    @keyframes winnerPulse {
+      0%, 100% { box-shadow: 0 0 18px rgba(251, 191, 36, 0.3); }
+      50% { box-shadow: 0 0 36px rgba(253, 224, 71, 0.85); }
+    }
+
+    .reel-item {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      will-change: transform, opacity;
+      user-select: none;
+    }
+
+    /* Connected downward pointer from Thank You message to Roulette */
+    .message-banner {
+      position: relative;
+    }
+    .message-banner::after {
+      content: '';
+      position: absolute;
+      bottom: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-left: 10px solid transparent;
+      border-right: 10px solid transparent;
+      border-top: 10px solid rgba(251, 191, 36, 0.4);
+    }
+
+    /* Arcade Buttons */
+    .btn-arcade {
+      transition: transform 0.08s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+    .btn-arcade:active:not(:disabled) {
+      transform: translateY(3px);
+    }
+    .btn-arcade:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(40%);
+    }
+
+    /* LED Marquee Dots */
+    .led-dot {
+      animation: ledBlink 1.4s infinite alternate;
+    }
+    .led-dot:nth-child(even) {
+      animation-delay: 0.7s;
+    }
+    @keyframes ledBlink {
+      0% { opacity: 0.35; transform: scale(0.9); }
+      100% { opacity: 1; transform: scale(1.1); }
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center px-3 sm:px-4 py-4 sm:py-6">
+
+  <!-- Compact Header -->
+  <header class="text-center mb-3 sm:mb-5 max-w-2xl">
+    <div class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-bold tracking-wider mb-1.5">
+      <span>🌸</span>
+      <span>卒業文集スペシャル企画</span>
+      <span>🌸</span>
+    </div>
+    <h1 class="text-xl sm:text-3xl font-black tracking-tight text-white">
+      卒業記念ルーレット
+    </h1>
+  </header>
+
+  <!-- Main Stage -->
+  <main class="w-full max-w-3xl bg-slate-900/75 backdrop-blur-md border border-slate-700/70 rounded-3xl p-4 sm:p-6 shadow-2xl">
+
+    <!-- LED Top Bar + Toggles -->
+    <div class="flex flex-wrap justify-between items-center gap-2 mb-4 px-1">
+      <div class="flex gap-1.5">
+        <span class="led-dot w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
+        <span class="led-dot w-2.5 h-2.5 rounded-full bg-pink-400 inline-block"></span>
+        <span class="led-dot w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer transition select-none">
+          <input id="noRepeatToggle" type="checkbox" class="accent-amber-400 w-3.5 h-3.5 rounded cursor-pointer" />
+          <span>かぶりなし</span>
+          <span id="remainingBadge" class="text-amber-300 font-black ml-0.5"></span>
+        </label>
+
+        <button
+          id="soundToggle"
+          type="button"
+          class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition"
+          aria-label="効果音のオンオフ切り替え"
+        >
+          <span id="soundIcon">🔊</span>
+          <span id="soundLabel">音あり</span>
+        </button>
+      </div>
+
+      <div class="hidden sm:flex gap-1.5">
+        <span class="led-dot w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
+        <span class="led-dot w-2.5 h-2.5 rounded-full bg-pink-400 inline-block"></span>
+        <span class="led-dot w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
+      </div>
+    </div>
+
+    <!-- TOP: Result Banner -->
+    <div id="resultCard" class="message-banner mb-4 rounded-2xl bg-slate-900/80 border border-slate-700 px-4 py-3 text-center transition-all">
+      <span id="statusLabel" class="inline-block text-[11px] font-bold text-slate-400 tracking-wider uppercase mr-2">READY</span>
+      <span id="resultText" class="text-sm sm:text-base font-bold text-slate-100 break-words">
+        「回す」でスタート、「止める」でじわっと減速！
+      </span>
+    </div>
+
+    <!-- MIDDLE: Vertical Pachinko-Style Roulette -->
+    <div class="flex items-center justify-center gap-3 sm:gap-5">
+      <div class="hidden sm:flex flex-col items-end text-right text-amber-400/90 font-black text-sm">
+        <span>当たった人</span>
+        <span class="text-lg animate-pulse">▶</span>
+      </div>
+
+      <div class="w-full max-w-[300px] sm:max-w-[340px]">
+        <div class="reel-bezel rounded-2xl p-2">
+          <div id="reelWindow" class="reel-window rounded-xl">
+            <div id="reelItems" class="relative w-full h-full"></div>
+
+            <!-- Top & Bottom Cylindrical Fade -->
+            <div class="reel-fade-top absolute inset-x-0 top-0 h-20 pointer-events-none z-10"></div>
+            <div class="reel-fade-bottom absolute inset-x-0 bottom-0 h-20 pointer-events-none z-10"></div>
+
+            <!-- Center Selection Payline -->
+            <div id="payline" class="payline absolute inset-x-0 pointer-events-none z-20 flex items-center justify-between px-2">
+              <span class="text-amber-400 text-xs font-black">▶</span>
+              <span class="text-amber-400 text-xs font-black">◀</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hidden sm:flex flex-col items-start text-left text-amber-400/90 font-black text-sm">
+        <span>ありがとう！</span>
+        <span class="text-lg animate-pulse">◀</span>
+      </div>
+    </div>
+
+    <!-- BOTTOM (Thumb-friendly side-by-side): Control Buttons -->
+    <div class="mt-4 grid grid-cols-2 gap-3 max-w-md mx-auto">
+      <button
+        id="spinBtn"
+        type="button"
+        class="btn-arcade w-full py-3.5 px-4 rounded-2xl font-black text-lg sm:text-xl text-slate-950 bg-gradient-to-b from-amber-300 to-amber-500 shadow-[0_5px_0_#b45309,0_8px_18px_rgba(245,158,11,0.35)] hover:brightness-105"
+      >
+        回す
+      </button>
+
+      <button
+        id="stopBtn"
+        type="button"
+        disabled
+        class="btn-arcade w-full py-3.5 px-4 rounded-2xl font-black text-lg sm:text-xl text-white bg-gradient-to-b from-rose-500 to-rose-700 shadow-[0_5px_0_#9f1239,0_8px_18px_rgba(244,63,94,0.35)] hover:brightness-105"
+      >
+        止める
+      </button>
+    </div>
+
+    <!-- Recent Winners History -->
+    <section id="historySection" class="mt-5 pt-4 border-t border-slate-700/60">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">
+          最近当たった人（履歴）
+        </h2>
+        <button
+          id="resetHistoryBtn"
+          type="button"
+          class="text-xs font-bold text-slate-400 hover:text-amber-300 transition hidden"
+        >
+          履歴・残りをリセット
+        </button>
+      </div>
+      <div id="historyList" class="flex flex-wrap gap-1.5 min-h-[26px] items-center">
+        <span class="text-xs text-slate-500">まだ誰も当たっていません</span>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="mt-4 text-center text-xs text-slate-400">
+    <p id="memberCountText">登録メンバー: -- 名</p>
+  </footer>
+
+  <script>
+    const MEMBERS = [
+      "安藤 咲希",
+      "池田 玄瑞",
+      "井上 凜太郎",
+      "岩﨑 芽吹",
+      "生方 勇輝",
+      "大石 卓実",
+      "鬼塚 蒼",
+      "小幡 佳慧",
+      "笠 杏",
+      "金岡 優月",
+      "金丸 世海",
+      "北岡 美咲",
+      "坂本杏香",
+      "澤田 真優",
+      "嶋影 悠里",
+      "庄司 ゆい",
+      "城 飛雅",
+      "須賀 理英",
+      "角 創太",
+      "高垣 旺汰",
+      "高木 琉花",
+      "髙島 小雪",
+      "竹中 典史",
+      "田中 蒼大",
+      "辻田 真央",
+      "出口 龍之介",
+      "内藤 颯乙",
+      "鍋島 優月",
+      "長谷川 伸",
+      "畠山 彩歩",
+      "早川 和奏",
+      "林 由崇",
+      "藤澤 詩依栞",
+      "増田 一青",
+      "松本 真歩",
+      "水口 小春",
+      "三好 逸太",
+      "森 百々果",
+      "山田 真里那",
+      "横井 杏樹",
+      "米田 彩花",
+      "浅村きくら",
+      "稲田 佑希",
+      "犬伏 未萊",
+      "海上そら",
+      "宇和 大志",
+      "遠藤 佳乃子",
+      "大川 智与",
+      "大塩 隼生",
+      "岡本 龍太郎",
+      "金子 優宇",
+      "関軒 幸花",
+      "木村 万穂",
+      "木本 凌太朗",
+      "金納 慶次朗",
+      "黒澤 寿水",
+      "黒田 連太郎",
+      "小谷 美耀",
+      "小林 万桜",
+      "小山 久留実",
+      "坂井 ほのか",
+      "柴田 麻帆",
+      "白石 珠理",
+      "杉田 翔太郎",
+      "杉山 碧",
+      "住吉 華衣",
+      "高塚 太郎",
+      "武氏 みらの",
+      "青天目 聡",
+      "西尾 優希",
+      "西村 龍",
+      "林 寛大",
+      "福原 駿斗",
+      "細川 舜夏",
+      "前坂 有里乃",
+      "町田 瑞樹",
+      "町野 陽葵",
+      "松本 法子",
+      "森 菜月",
+      "矢吹ももか",
+      "山田 航己",
+      "青木 陽登",
+      "麻田 壮真",
+      "阿部 夏宝",
+      "石﨑愛",
+      "稲田 健人",
+      "宇髙 泰成",
+      "大原 奈々",
+      "片山 瑛智",
+      "川島怜",
+      "木村 優太",
+      "窪 里彩",
+      "左海 彩華",
+      "佐竹 菜花",
+      "佐野 隆太",
+      "地頭所 暖香",
+      "下垣内 怜央",
+      "杉山 響",
+      "東條 莉子",
+      "德山 大嘉",
+      "戸田 桜子",
+      "中西 駿仁",
+      "鍋野 紗綾",
+      "野田 深月",
+      "濱田 啓太",
+      "林 実玖",
+      "藤原 愛彩",
+      "本庄 凌",
+      "前田 泰良",
+      "牧 海人",
+      "松井 千世美",
+      "松村 芽依",
+      "松本 茉莉",
+      "宮田 侑茉",
+      "村上 陽理",
+      "森杉 まどか",
+      "栁谷 龍亮",
+      "山﨑 桜翔",
+      "山中 楓花",
+      "山本 彩詠",
+      "吉田 りな",
+      "伊藤友香",
+      "阿河 遥",
+      "有馬 史織",
+      "上髙 稜真",
+      "浮田 真瑠",
+      "大川 愛結",
+      "岡田 夏歩",
+      "岡本 さくら",
+      "奥村 悠",
+      "金岡 俊融",
+      "川口 紗瑛",
+      "川西 素生",
+      "栗本 陽平",
+      "下條 壮平",
+      "江賀 衣美子",
+      "小西 璃朋",
+      "齊藤 里菜",
+      "酒井 慶人",
+      "里内 暁",
+      "下山 のどか",
+      "杉原 陸斗",
+      "髙橋 愛佳",
+      "竹下 寛人",
+      "樽井 智稀",
+      "津木 唯花",
+      "辻 茉優",
+      "辻尾 有衣子",
+      "中村 優",
+      "西田 圭吾",
+      "藤原 璃音",
+      "堀田 颯人",
+      "堀 颯太",
+      "前田 詩織",
+      "松賀 太陽",
+      "松本 ののか",
+      "三木 明弥菜",
+      "水野 景清",
+      "元重 美乃",
+      "山田 莉央",
+      "山本 康介",
+      "吉田 真菩",
+      "三谷一輝",
+      "三好可子",
+      "冨尾捷",
+      "森田浩司",
+      "藪麻智子",
+      "髙市佳名子",
+      "古澤美穂",
+      "大賀晃代",
+      "文部一希",
+      "村山春奈",
+      "野村明日香",
+      "チャールズ",
+      "酒井彩香",
+      "治部浩三",
+      "石川和宏",
+      "畠山尚之",
+      "堀江光代",
+      "森田琢也",
+      "尾崎優香",
+      "筒井和幸",
+      "安木麻衣",
+      "田上一文",
+      "安福一輝",
+      "松本裕行",
+      "小田朋宏",
+      "納庄聡",
+      "神内千波",
+      "増田高行",
+      "キラン",
+      "杉本志穂",
+      "大出裕太",
+      "志方洋介",
+      "笠原祐樹",
+      "山根緑",
+      "江原義哉",
+      "藤田花",
+      "端野暁子",
+      "赤阪諒",
+      "村田真由",
+      "松本小太郎",
+      "秋長幸依",
+      "藤堂淳司"
+];
+
+    const TEACHER_NAMES = new Set(["三谷一輝", "三好可子", "冨尾捷", "森田浩司", "藪麻智子", "髙市佳名子", "古澤美穂", "大賀晃代", "文部一希", "村山春奈", "野村明日香", "チャールズ", "酒井彩香", "治部浩三", "石川和宏", "畠山尚之", "堀江光代", "森田琢也", "尾崎優香", "筒井和幸", "安木麻衣", "田上一文", "安福一輝", "松本裕行", "小田朋宏", "納庄聡", "神内千波", "増田高行", "キラン", "杉本志穂", "大出裕太", "志方洋介", "笠原祐樹", "山根緑", "江原義哉", "藤田花", "端野暁子", "赤阪諒", "村田真由", "松本小太郎", "秋長幸依", "藤堂淳司"]);
+
+    // ページを開くたびに配列をランダムにシャッフル（Fisher-Yates）
+    for (let i = MEMBERS.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [MEMBERS[i], MEMBERS[j]] = [MEMBERS[j], MEMBERS[i]];
+    }
+
+    const ITEM_HEIGHT = 50;
+    const WINDOW_HEIGHT = 250;
+    const CENTER_OFFSET = (WINDOW_HEIGHT - ITEM_HEIGHT) / 2; // 100px
+
+    const reelItemsEl = document.getElementById('reelItems');
+    const paylineEl = document.getElementById('payline');
+    const spinBtn = document.getElementById('spinBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const statusLabel = document.getElementById('statusLabel');
+    const resultText = document.getElementById('resultText');
+    const resultCard = document.getElementById('resultCard');
+    const memberCountText = document.getElementById('memberCountText');
+    const soundToggle = document.getElementById('soundToggle');
+    const soundIcon = document.getElementById('soundIcon');
+    const soundLabel = document.getElementById('soundLabel');
+    const noRepeatToggle = document.getElementById('noRepeatToggle');
+    const remainingBadge = document.getElementById('remainingBadge');
+    const historyList = document.getElementById('historyList');
+    const resetHistoryBtn = document.getElementById('resetHistoryBtn');
+
+    memberCountText.textContent = `登録メンバー: ${MEMBERS.length} 名`;
+
+    // State
+    let state = 'idle'; // 'idle' | 'accelerating' | 'spinning' | 'stopping' | 'stopped'
+    let position = 0; // continuous index (float)
+    let speed = 0; // items per second
+    const MAX_SPEED = 26;
+    const ACCEL_RATE = 42; // items/s^2
+    let lastTimestamp = null;
+    let rafId = null;
+
+    // Deceleration state
+    let stopStartPos = 0;
+    let stopTargetPos = 0;
+    let stopStartTime = 0;
+    const STOP_DURATION = 3400; // 3.4 seconds with suspenseful final slowdown
+
+    // History & No-repeat state
+    let history = [];
+    let drawnIndices = new Set();
+
+    function updateRemainingUI() {
+      if (noRepeatToggle.checked) {
+        const remaining = MEMBERS.length - drawnIndices.size;
+        remainingBadge.textContent = `(${remaining}/${MEMBERS.length})`;
+      } else {
+        remainingBadge.textContent = '';
+      }
+      if (history.length > 0 || drawnIndices.size > 0) {
+        resetHistoryBtn.classList.remove('hidden');
+      } else {
+        resetHistoryBtn.classList.add('hidden');
+      }
+    }
+
+    function renderHistory() {
+      if (history.length === 0) {
+        historyList.innerHTML = '<span class="text-xs text-slate-500">まだ誰も当たっていません</span>';
+        return;
+      }
+      historyList.innerHTML = '';
+      history.slice(0, 10).forEach((name, idx) => {
+        const chip = document.createElement('span');
+        chip.className = idx === 0
+          ? 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-400/20 text-amber-200 border border-amber-400/50'
+          : 'px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700';
+        chip.textContent = name;
+        historyList.appendChild(chip);
+      });
+    }
+
+    noRepeatToggle.addEventListener('change', updateRemainingUI);
+
+    resetHistoryBtn.addEventListener('click', () => {
+      if (state === 'accelerating' || state === 'spinning' || state === 'stopping') return;
+      history = [];
+      drawnIndices.clear();
+      renderHistory();
+      updateRemainingUI();
+    });
+
+    // Audio (Web Audio API)
+    let audioCtx = null;
+    let soundEnabled = true;
+    let lastTickIndex = 0;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          audioCtx = new AudioContext();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playTick(pitch = 680) {
+      if (!soundEnabled || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(pitch, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.045);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.05);
+      } catch (e) {}
+    }
+
+    function playFanfare() {
+      if (!soundEnabled || !audioCtx) return;
+      try {
+        const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 E5 G5 C6
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const start = audioCtx.currentTime + idx * 0.09;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.12, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(start);
+          osc.stop(start + 0.46);
+        });
+      } catch (e) {}
+    }
+
+    soundToggle.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+      soundLabel.textContent = soundEnabled ? '音あり' : '消音';
+    });
+
+    // Create a fixed pool of 7 DOM slots for smooth 60fps virtualized rendering
+    const SLOT_COUNT = 7;
+    const slots = [];
+    for (let i = 0; i < SLOT_COUNT; i++) {
+      const el = document.createElement('div');
+      el.className = 'reel-item font-black tracking-wide text-center px-3';
+      reelItemsEl.appendChild(el);
+      slots.push(el);
+    }
+
+    function mod(n, m) {
+      return ((n % m) + m) % m;
+    }
+
+    function renderReel() {
+      const baseIndex = Math.floor(position);
+      const frac = position - baseIndex; // 0..1
+
+      for (let i = 0; i < SLOT_COUNT; i++) {
+        const offsetFromCenter = i - 3; // -3 .. +3
+        const itemIndex = mod(baseIndex + offsetFromCenter, MEMBERS.length);
+        const y = CENTER_OFFSET + (offsetFromCenter - frac) * ITEM_HEIGHT;
+        const distFromCenter = Math.abs((y - CENTER_OFFSET) / ITEM_HEIGHT);
+
+        const scale = Math.max(0.76, 1.08 - distFromCenter * 0.14);
+        const opacity = Math.max(0.18, 1 - distFromCenter * 0.32);
+
+        const el = slots[i];
+        el.textContent = MEMBERS[itemIndex];
+        el.style.transform = `translateY(${y}px) scale(${scale})`;
+        el.style.opacity = opacity.toFixed(3);
+
+        if (distFromCenter < 0.35) {
+          el.style.color = '#fde047';
+          el.style.fontSize = '1.45rem';
+          el.style.textShadow = '0 0 14px rgba(251, 191, 36, 0.55)';
+        } else {
+          el.style.color = '#e2e8f0';
+          el.style.fontSize = '1.15rem';
+          el.style.textShadow = 'none';
+        }
+      }
+    }
+
+    function easeOutSuspense(t) {
+      return 1 - Math.pow(1 - t, 5);
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[ch]));
+    }
+
+    function pickTargetIndex() {
+      if (noRepeatToggle.checked) {
+        if (drawnIndices.size >= MEMBERS.length) {
+          drawnIndices.clear();
+        }
+        const available = [];
+        for (let i = 0; i < MEMBERS.length; i++) {
+          if (!drawnIndices.has(i)) available.push(i);
+        }
+        return available[Math.floor(Math.random() * available.length)];
+      }
+      return Math.floor(Math.random() * MEMBERS.length);
+    }
+
+    function finishSpin() {
+      state = 'stopped';
+      position = Math.round(stopTargetPos);
+      renderReel();
+
+      const winnerIndex = mod(position, MEMBERS.length);
+      const winnerName = MEMBERS[winnerIndex];
+      const displayWinner = TEACHER_NAMES.has(winnerName) ? `${winnerName}先生` : winnerName;
+
+      drawnIndices.add(winnerIndex);
+      history.unshift(winnerName);
+      renderHistory();
+      updateRemainingUI();
+
+      spinBtn.disabled = false;
+      stopBtn.disabled = true;
+
+      paylineEl.classList.add('winner-flash');
+      statusLabel.textContent = 'WINNER!';
+      statusLabel.className = 'inline-block text-[11px] font-bold text-amber-400 tracking-wider uppercase mr-2';
+      resultText.innerHTML = `<span class="text-amber-300 text-lg sm:text-xl font-black">${escapeHtml(displayWinner)}</span><span class="text-white font-black text-base sm:text-lg">！3年間ありがとうございました！</span>`;
+      resultCard.className = 'message-banner mb-4 rounded-2xl bg-amber-500/15 border border-amber-400/60 px-4 py-3 text-center transition-all shadow-lg';
+
+      playFanfare();
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: 85,
+          spread: 75,
+          origin: { y: 0.5 }
+        });
+      }
+    }
+
+    function tick(timestamp) {
+      if (lastTimestamp === null) {
+        lastTimestamp = timestamp;
+      }
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      let progress = 0;
+      if (state === 'accelerating') {
+        speed = Math.min(MAX_SPEED, speed + ACCEL_RATE * dt);
+        position += speed * dt;
+        if (speed >= MAX_SPEED) {
+          state = 'spinning';
+        }
+      } else if (state === 'spinning') {
+        position += speed * dt;
+      } else if (state === 'stopping') {
+        const elapsed = timestamp - stopStartTime;
+        progress = Math.min(1, elapsed / STOP_DURATION);
+        const eased = easeOutSuspense(progress);
+        position = stopStartPos + (stopTargetPos - stopStartPos) * eased;
+
+        if (progress >= 1) {
+          renderReel();
+          finishSpin();
+          rafId = null;
+          return;
+        }
+      }
+
+      const currentFloor = Math.floor(position);
+      if (currentFloor !== lastTickIndex) {
+        lastTickIndex = currentFloor;
+        const pitch = state === 'stopping' ? (progress > 0.65 ? 420 : 540) : 720;
+        playTick(pitch);
+      }
+
+      renderReel();
+
+      if (state === 'accelerating' || state === 'spinning' || state === 'stopping') {
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+
+    spinBtn.addEventListener('click', () => {
+      if (state === 'accelerating' || state === 'spinning' || state === 'stopping') return;
+      initAudio();
+
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+
+      paylineEl.classList.remove('winner-flash');
+      state = 'accelerating';
+      speed = 2;
+      lastTimestamp = null;
+      lastTickIndex = Math.floor(position);
+
+      spinBtn.disabled = true;
+      stopBtn.disabled = false;
+
+      statusLabel.textContent = 'SPINNING';
+      statusLabel.className = 'inline-block text-[11px] font-bold text-pink-400 tracking-wider uppercase animate-pulse mr-2';
+      resultText.textContent = '回転中…「止める」を押してね！';
+      resultCard.className = 'message-banner mb-4 rounded-2xl bg-slate-900/80 border border-slate-700 px-4 py-3 text-center transition-all';
+
+      rafId = requestAnimationFrame(tick);
+    });
+
+    stopBtn.addEventListener('click', () => {
+      if (state !== 'accelerating' && state !== 'spinning') return;
+
+      state = 'stopping';
+      stopBtn.disabled = true;
+      stopStartPos = position;
+      stopStartTime = performance.now();
+
+      const targetMemberIndex = pickTargetIndex();
+      const minStepAhead = Math.ceil(position) + 26;
+      const remainder = mod(targetMemberIndex - mod(minStepAhead, MEMBERS.length), MEMBERS.length);
+      stopTargetPos = minStepAhead + remainder;
+
+      statusLabel.textContent = 'SLOWING';
+      statusLabel.className = 'inline-block text-[11px] font-bold text-amber-300 tracking-wider uppercase mr-2';
+      resultText.textContent = '減速中…誰に止まるかな！？';
+    });
+
+    // Initial render
+    updateRemainingUI();
+    renderReel();
+  </script>
+</body>
+</html>
